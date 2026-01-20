@@ -1,0 +1,24 @@
+flask
+fastapi
+uvicorn[standard]
+boto3
+botocore
+azure-identity
+azure-mgmt-resource
+azure-mgmt-network
+azure-mgmt-compute
+azure-mgmt-authorization
+azure-core
+pydantic
+google-auth
+google-api-python-client
+google-auth-httplib2
+google-auth-oauthlib
+python-multipart
+authlib>=1.2
+httpx>=0.24
+pyjwt
+ms-identity-web @ git+https://github.com/Azure-Samples/ms-identity-python-utilities
+requests
+cachetools
+starlette

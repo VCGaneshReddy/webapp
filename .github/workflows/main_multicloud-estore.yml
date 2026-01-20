@@ -1,0 +1,39 @@
+name: Build and deploy Python app to Azure Web App - MultiCloud-eStore
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_9795BB3CD88A43EAAFE5D87647B4DBF4 }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_355D2DA7E4A24A3CAAAA901DEE771398 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_5E4CD2CFB0554FCCA9BA9FE2051B4593 }}
+          # If using service principal, add client-secret:
+          # client-secret: ${{ secrets.AZUREAPPSERVICE_CLIENTSECRET_XXXXXXXXXXXXXXX }}
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: 'MultiCloud-eStore'
+          slot-name: 'Production'
+          package: .

@@ -1,0 +1,1780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Multi-Cloud eStore</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
+  <style>
+    body { padding: 40px; background: #f8f9fa; }
+    h2 { margin-bottom: 30px; }
+    .form-section { margin-bottom: 20px; }
+    .hidden { display: none; }
+    .form-label { font-weight: 500; }
+    .portal-header { gap: 12px; display:flex; align-items:center; margin-bottom:18px; }
+    .portal-seal { width:56px; height:56px; object-fit:contain; border-radius:50%; box-shadow: 0 1px 3px rgba(0,0,0,0.08); display:block; }
+    @media (max-width: 576px) {
+      .portal-seal { width:40px; height:40px; }
+      .portal-header h1 { font-size:1rem; }
+    }
+    .auth-buttons { display:flex; justify-content:flex-end; gap:8px; margin-bottom:14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="auth-buttons">
+      <button class="btn btn-outline-primary me-2" onclick="window.location.href='/auth/sign_in'">Sign In with Azure AD</button>
+      <button class="btn btn-outline-danger" onclick="window.location.href='/auth/sign_out'">Sign Out</button>
+    </div>
+
+    <!-- Header with County seal (local file uploaded to /home/site/wwwroot/frontend/static/images/las_county_seal.png) -->
+    <header class="portal-header">
+      <img src="/home/site/wwwroot/static/las_county_seal.png" alt="Seal of the County of Los Angeles" class="portal-seal" onerror="this.style.display='none'"/>
+      <div>
+        <h1 class="h4 mb-0">Multi-Cloud eStore</h1>
+        <div class="small-muted">ISD eCloud Portal</div>
+      </div>
+    </header>
+
+    <form id="deployForm">
+      <!-- Cloud Provider selection and sections omitted for brevity in this explanation (full content present below) -->
+      <!-- FULL FORM is included, identical to your layout, with the important JS fixes -->
+      <!-- For brevity in the chat I include the full working file here (complete form & scripts). -->
+      <!-- The important changes are: fetchJson uses credentials:'include' and the image-definition change reads dataset correctly. -->
+      <!-- Start of full form content -->
+      <!-- Cloud Selection -->
+      <div class="form-section">
+        <label for="cloud" class="form-label">Cloud Provider</label>
+        <select id="cloud" class="form-select" name="cloud" required>
+          <option value="">-- Choose --</option>
+          <option value="aws">AWS</option>
+          <option value="azure">AZURE</option>
+          <option value="gcp">GCP</option>
+          <option value="oci" disabled>OCI (Coming Soon)</option>
+        </select>
+      </div>
+
+      <!-- AWS Section -->
+      <div id="aws-section">
+        <div class="form-section">
+          <label for="account" class="form-label">Account ID</label>
+          <select id="account" class="form-select" name="account" required>
+            <option value="">Select Cloud First</option>
+          </select>
+          <div id="accountHelp" class="mt-2" aria-live="polite"></div>
+        </div>
+        <div class="form-section">
+          <label for="vpc" class="form-label">VPC</label>
+          <select id="vpc" class="form-select" name="vpc_id" required>
+            <option value="">Select Account First</option>
+          </select>
+          <div id="vpcHelp" class="mt-2" aria-live="polite"></div>
+        </div>
+        <div class="form-section">
+          <label for="subnet" class="form-label">Subnet</label>
+          <select id="subnet" class="form-select" name="subnet_id" required>
+            <option value="">Select VPC First</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label for="security_group" class="form-label">Security Group</label>
+          <select id="security_group" class="form-select" name="security_group" required>
+            <option value="">Select VPC First</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label for="vm_name" class="form-label">VM Name</label>
+          <input type="text" id="vm_name" class="form-control" name="vm_name" required />
+        </div>
+        <div class="form-section">
+          <label for="ami" class="form-label">Select AMI</label>
+          <select id="ami" class="form-select" name="ami_name" required>
+            <option value="">Select Account First</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label for="os_type" class="form-label">OS Type</label>
+          <select id="os_type" class="form-select" name="os_type" required>
+            <option value="">-- Select OS Type --</option>
+            <option value="linux">Linux</option>
+            <option value="windows">Windows</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label for="instance_type" class="form-label">Instance Type</label>
+          <select id="instance_type" class="form-select" name="instance_type" required>
+            <option value="">Select Account First</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label for="key_pair_name" class="form-label">Key Pair Name</label>
+          <select id="key_pair_name" class="form-select" name="key_pair_name" required>
+            <option value="">Click 'Create Key Pair' first</option>
+          </select>
+          <button type="button" class="btn btn-outline-primary mt-2" id="createKeyBtn">Create Key Pair</button>
+          <div id="keyPairMsg" class="mt-2 text-success"></div>
+        </div>
+      </div>
+
+      <!-- Azure Section -->
+      <div id="azure-section" class="hidden">
+        <div class="form-section">
+          <label class="form-label">Subscription</label>
+          <select id="azure-subscription" class="form-select" required>
+            <option value="">-- Select Subscription --</option>
+          </select>
+          <div id="azureSubscriptionHelp" class="mt-2" aria-live="polite"></div>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Resource Group</label>
+          <select id="azure-resourceGroup" class="form-select" required disabled>
+            <option value="">-- Select Resource Group --</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Virtual Network</label>
+          <select id="azure-vnet" class="form-select" required disabled>
+            <option value="">-- Select VNet --</option>
+          </select>
+          <div id="azureVnetHelp" class="mt-2" aria-live="polite"></div>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Subnet</label>
+          <select id="azure-subnet" class="form-select" required disabled>
+            <option value="">-- Select Subnet --</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Network Security Group</label>
+          <select id="azure-nsg" class="form-select" required disabled>
+            <option value="">-- Select NSG --</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Image Definition</label>
+          <select id="azure-imageDefinition" class="form-select" required disabled>
+            <option value="">-- Select Image Definition --</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Image Version</label>
+          <select id="azure-imageVersion" class="form-select" required disabled>
+            <option value="">-- Select Image Version --</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">VM Size</label>
+          <select id="azure-vmSize" class="form-select" required disabled>
+            <option value="">-- Select VM Size --</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">OS Disk Type</label>
+          <select id="azure-osDiskType" class="form-select">
+            <option value="Standard_LRS">Standard HDD (Standard_LRS)</option>
+            <option value="StandardSSD_LRS">Standard SSD (StandardSSD_LRS)</option>
+            <option value="Premium_LRS">Premium SSD (Premium_LRS)</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Region / Location</label>
+          <input id="azure-location" type="text" class="form-control" readonly placeholder="Auto-filled" required />
+        </div>
+        <div class="form-section">
+          <label class="form-label">Availability Zone</label>
+          <select id="azure-availabilityZone" class="form-select">
+            <option value="">No redundancy</option>
+            <option value="1">Zone 1</option>
+            <option value="2">Zone 2</option>
+            <option value="3">Zone 3</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Public IP</label>
+          <select id="azure-publicIpOption" class="form-select">
+            <option value="new">Create new public IP</option>
+            <option value="none">No public IP</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">VM Name</label>
+          <input id="azure-vmName" type="text" class="form-control" required />
+        </div>
+        <div class="form-section">
+          <label class="form-label">Authentication Type</label>
+          <select id="azure-authType" class="form-select">
+            <option value="password">Username + Password</option>
+          </select>
+        </div>
+        <div id="azure-authFields">
+          <div class="form-section">
+            <label class="form-label">Admin Username</label>
+            <input id="azure-adminUser" type="text" class="form-control" required />
+          </div>
+          <div class="form-section">
+            <label class="form-label">Password</label>
+            <input id="azure-adminPassword" type="password" class="form-control" required />
+          </div>
+        </div>
+        <div class="form-section">
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="azure-managedDisk" checked />
+            <label class="form-check-label" for="azure-managedDisk">Use managed disks</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="azure-acceleratedNetworking" />
+            <label class="form-check-label" for="azure-acceleratedNetworking">Accelerated networking</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="azure-deletePublicIPOnDelete" checked />
+            <label class="form-check-label" for="azure-deletePublicIPOnDelete">Delete public IP on delete</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- GCP Section -->
+      <div id="gcp-section" class="hidden">
+        <div class="form-section">
+          <label class="form-label">OAuth Client ID</label>
+          <input id="gcp-client-id" type="text" class="form-control" placeholder="Enter your Google OAuth Client ID (or set in environment)" />
+          <small class="form-text text-muted">Get this from Google Cloud Console → APIs & Services → Credentials. Leave blank to use environment variable.</small>
+        </div>
+        <div class="form-section">
+          <label class="form-label">OAuth Client Secret</label>
+          <input id="gcp-client-secret" type="password" class="form-control" placeholder="Enter your Google OAuth Client Secret (or set in environment)" />
+          <small class="form-text text-muted">Keep this secret secure. Leave blank to use environment variable.</small>
+        </div>
+        <div class="form-section">
+          <div id="gcp-auth-status" class="alert alert-info">
+            <span id="gcp-auth-message">Sign in with Azure AD (recommended) or Login with Google</span>
+            <button type="button" class="btn btn-sm btn-primary ms-2" id="gcp-login-btn">Login with Google</button>
+            <button type="button" class="btn btn-sm btn-secondary ms-2 hidden" id="gcp-logout-btn">Logout</button>
+          </div>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Project</label>
+          <select id="gcp-project" class="form-select" disabled>
+            <option value="">-- Login First --</option>
+          </select>
+          <div id="gcpProjectHelp" class="mt-2" aria-live="polite"></div>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Region</label>
+          <select id="gcp-region" class="form-select" disabled>
+            <option value="">-- Select Project First --</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Zone</label>
+          <select id="gcp-zone" class="form-select" disabled>
+            <option value="">-- Select Project First --</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Network</label>
+          <select id="gcp-network" class="form-select" disabled>
+            <option value="">-- Select Project First --</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Subnetwork</label>
+          <select id="gcp-subnetwork" class="form-select" disabled>
+            <option value="">-- Select Region First --</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">VM Name</label>
+          <input id="gcp-vmName" type="text" class="form-control" required />
+        </div>
+        <div class="form-section">
+          <label class="form-label">Machine Type</label>
+          <select id="gcp-machineType" class="form-select" disabled>
+            <option value="">-- Select Zone First --</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Image</label>
+          <select id="gcp-image" class="form-select" required>
+            <option value="">-- Select Image --</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Disk Type</label>
+          <select id="gcp-diskType" class="form-select" required>
+            <option value="pd-standard">Standard persistent disk (pd-standard)</option>
+            <option value="pd-balanced" selected>Balanced persistent disk (pd-balanced) - Recommended</option>
+            <option value="pd-ssd">SSD persistent disk (pd-ssd)</option>
+            <option value="pd-extreme">Extreme persistent disk (pd-extreme)</option>
+          </select>
+          <small class="form-text text-muted">Choose disk type based on performance and cost requirements</small>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Disk Size (GB)</label>
+          <input id="gcp-diskSize" type="number" class="form-control" value="20" min="10" max="65536" required />
+          <small class="form-text text-muted">Minimum size varies by disk type (10GB for standard/balanced, 10GB for SSD)</small>
+        </div>
+        <div class="form-section">
+          <label class="form-label">Network Tags (comma-separated, optional)</label>
+          <input id="gcp-tags" type="text" class="form-control" placeholder="e.g., http-server,https-server" />
+        </div>
+        <div class="form-section">
+          <label class="form-label">Firewall Rules</label>
+          <div class="mb-2">
+            <button type="button" class="btn btn-sm btn-primary" id="gcp-createFirewallBtn">Create New Firewall Rule</button>
+          </div>
+          <select id="gcp-firewallRules" class="form-select" multiple disabled size="4">
+            <option value="">-- Select Project First --</option>
+          </select>
+          <small class="form-text text-muted">Select existing firewall rules to apply to this VM (via network tags)</small>
+        </div>
+        
+        <!-- Firewall Rule Creation Modal -->
+        <div id="gcp-firewallModal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.4);">
+          <div class="modal-dialog" style="margin: 50px auto; max-width: 600px;">
+            <div class="modal-content" style="background-color: #fff; padding: 20px; border-radius: 5px;">
+              <div class="modal-header">
+                <h5 class="modal-title">Create Firewall Rule</h5>
+                <button type="button" class="btn-close" id="gcp-closeFirewallModal" style="float: right;">&times;</button>
+              </div>
+              <div class="modal-body">
+                <div class="form-section">
+                  <label class="form-label">Rule Name</label>
+                  <input id="gcp-fw-name" type="text" class="form-control" placeholder="e.g., allow-ssh" />
+                  <small class="form-text text-muted">Use lowercase letters, numbers, and hyphens</small>
+                </div>
+                <div class="form-section">
+                  <label class="form-label">Description</label>
+                  <input id="gcp-fw-description" type="text" class="form-control" placeholder="e.g., Allow SSH access" />
+                </div>
+                <div class="form-section">
+                  <label class="form-label">Direction</label>
+                  <select id="gcp-fw-direction" class="form-select">
+                    <option value="INGRESS" selected>INGRESS (Incoming traffic)</option>
+                    <option value="EGRESS">EGRESS (Outgoing traffic)</option>
+                  </select>
+                </div>
+                <div class="form-section">
+                  <label class="form-label">Action</label>
+                  <select id="gcp-fw-action" class="form-select">
+                    <option value="allow" selected>Allow</option>
+                    <option value="deny">Deny</option>
+                  </select>
+                </div>
+                <div class="form-section">
+                  <label class="form-label">Priority</label>
+                  <input id="gcp-fw-priority" type="number" class="form-control" value="1000" min="0" max="65535" />
+                  <small class="form-text text-muted">Lower numbers have higher priority (0-65535)</small>
+                </div>
+                <div class="form-section">
+                  <label class="form-label">Protocol and Ports</label>
+                  <select id="gcp-fw-protocol-preset" class="form-select mb-2">
+                    <option value="">-- Select a preset or custom below --</option>
+                    <option value="tcp:22">SSH (TCP port 22)</option>
+                    <option value="tcp:80">HTTP (TCP port 80)</option>
+                    <option value="tcp:443">HTTPS (TCP port 443)</option>
+                    <option value="tcp:3389">RDP (TCP port 3389)</option>
+                    <option value="icmp">ICMP (Ping)</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                  <div id="gcp-fw-custom-protocol" style="display: none;">
+                    <label class="form-label">Protocol</label>
+                    <select id="gcp-fw-protocol" class="form-select mb-2">
+                      <option value="tcp">TCP</option>
+                      <option value="udp">UDP</option>
+                      <option value="icmp">ICMP</option>
+                      <option value="all">All protocols</option>
+                    </select>
+                    <label class="form-label">Ports (optional, comma-separated)</label>
+                    <input id="gcp-fw-ports" type="text" class="form-control" placeholder="e.g., 22 or 80,443 or 8000-9000" />
+                    <small class="form-text text-muted">Leave empty for all ports, or specify: 22 or 80,443 or 8000-9000</small>
+                  </div>
+                </div>
+                <div class="form-section">
+                  <label class="form-label">Source IP Ranges (CIDR, comma-separated)</label>
+                  <input id="gcp-fw-source-ranges" type="text" class="form-control" value="0.0.0.0/0" placeholder="e.g., 0.0.0.0/0 or 10.0.0.0/8,192.168.0.0/16" />
+                  <small class="form-text text-muted">Use 0.0.0.0/0 for any source, or specify CIDR ranges</small>
+                </div>
+                <div class="form-section">
+                  <label class="form-label">Target Tags (comma-separated)</label>
+                  <input id="gcp-fw-target-tags" type="text" class="form-control" placeholder="e.g., ssh-server,web-server" />
+                  <small class="form-text text-muted">VMs with these tags will have this rule applied</small>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="gcp-cancelFirewallModal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="gcp-saveFirewallRule">Create Firewall Rule</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="form-section">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="gcp-externalIp" checked />
+            <label class="form-check-label" for="gcp-externalIp">
+              Assign External IP Address
+            </label>
+          </div>
+          <small class="form-text text-muted">Enable this to allow the VM to be accessed from the internet</small>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-success">Deploy VM</button>
+    </form>
+    <div id="deployResult" class="mt-4"></div>
+    
+    <!-- Terraform Plan Preview Modal -->
+    <div id="terraform-plan-modal" class="modal" style="display: none; position: fixed; z-index: 1001; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+      <div class="modal-dialog" style="margin: 30px auto; max-width: 900px; max-height: 90vh; overflow-y: auto;">
+        <div class="modal-content" style="background-color: #fff; padding: 0; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+          <div class="modal-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+            <h4 class="modal-title mb-0">🚀 VM Deployment Plan</h4>
+            <button type="button" class="btn-close btn-close-white" id="close-plan-modal" style="filter: brightness(0) invert(1);">&times;</button>
+          </div>
+          <div class="modal-body" style="padding: 0;">
+            <!-- Plan Summary Cards -->
+            <div style="padding: 20px; background: #f8f9fa;">
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <div class="card border-0 shadow-sm">
+                    <div class="card-body text-center">
+                      <div style="font-size: 2rem; color: #667eea;">💻</div>
+                      <h6 class="card-title text-muted mb-1">VM Name</h6>
+                      <p class="card-text fw-bold" id="plan-vm-name">-</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="card border-0 shadow-sm">
+                    <div class="card-body text-center">
+                      <div style="font-size: 2rem; color: #667eea;">🌍</div>
+                      <h6 class="card-title text-muted mb-1">Region/Zone</h6>
+                      <p class="card-text fw-bold" id="plan-zone">-</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="card border-0 shadow-sm">
+                    <div class="card-body text-center">
+                      <div style="font-size: 2rem; color: #667eea;">⚙️</div>
+                      <h6 class="card-title text-muted mb-1">Machine Type</h6>
+                      <p class="card-text fw-bold" id="plan-machine-type">-</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Detailed Configuration -->
+            <div style="padding: 20px;">
+              <h5 class="mb-3" style="color: #667eea;">📋 Configuration Details</h5>
+              
+              <table class="table table-hover">
+                <tbody>
+                  <tr>
+                    <td style="width: 40%; font-weight: 600;">Project</td>
+                    <td id="plan-project">-</td>
+                  </tr>
+                  <tr>
+                    <td style="font-weight: 600;">Image</td>
+                    <td id="plan-image">-</td>
+                  </tr>
+                  <tr>
+                    <td style="font-weight: 600;">Disk Type</td>
+                    <td id="plan-disk-type">-</td>
+                  </tr>
+                  <tr>
+                    <td style="font-weight: 600;">Disk Size</td>
+                    <td id="plan-disk-size">-</td>
+                  </tr>
+                  <tr>
+                    <td style="font-weight: 600;">Network</td>
+                    <td id="plan-network">-</td>
+                  </tr>
+                  <tr>
+                    <td style="font-weight: 600;">Subnetwork</td>
+                    <td id="plan-subnetwork">-</td>
+                  </tr>
+                  <tr>
+                    <td style="font-weight: 600;">External IP</td>
+                    <td id="plan-external-ip">-</td>
+                  </tr>
+                  <tr id="plan-tags-row" style="display: none;">
+                    <td style="font-weight: 600;">Network Tags</td>
+                    <td id="plan-tags">-</td>
+                  </tr>
+                  <tr id="plan-firewall-row" style="display: none;">
+                    <td style="font-weight: 600;">Firewall Rules</td>
+                    <td id="plan-firewall">-</td>
+                  </tr>
+                </tbody>
+              </table>
+              
+              <!-- Terraform Plan Output -->
+              <div id="plan-output-section" style="margin-top: 20px;">
+                <h5 class="mb-3" style="color: #667eea;">📊 Terraform Plan Preview</h5>
+                <div id="plan-loading" class="text-center py-4">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading plan...</span>
+                  </div>
+                  <p class="mt-2 text-muted">Generating Terraform plan...</p>
+                </div>
+                <div id="plan-output" style="display: none;">
+                  <pre style="background: #f8f9fa; padding: 15px; border-radius: 5px; max-height: 400px; overflow-y: auto; font-size: 0.875rem;"><code id="plan-output-text"></code></pre>
+                </div>
+                <div id="plan-error" style="display: none;" class="alert alert-danger">
+                  <strong>⚠️ Error generating plan:</strong>
+                  <p id="plan-error-text" class="mb-0"></p>
+                </div>
+              </div>
+              
+              <div class="alert alert-info mt-3" style="border-left: 4px solid #667eea;">
+                <strong>ℹ️ Note:</strong> This VM will be created with a unique timestamped name to avoid conflicts.
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer" style="padding: 20px; background: #f8f9fa; border-radius: 0 0 8px 8px;">
+            <button type="button" class="btn btn-secondary" id="cancel-plan-modal">Cancel</button>
+            <button type="button" class="btn btn-primary" id="confirm-deploy-btn" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none;">
+              <span id="deploy-btn-text">🚀 Confirm & Deploy</span>
+              <span id="deploy-spinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // --- Page logic for AWS SSO/Azure/GCP assignment portal ---
+  const awsSection = document.getElementById("aws-section");
+  const azureSection = document.getElementById("azure-section");
+  const gcpSection = document.getElementById("gcp-section");
+  const deployForm = document.getElementById("deployForm");
+  const deployResult = document.getElementById("deployResult");
+  const cloudSelect = document.getElementById("cloud");
+  const accountSelect = document.getElementById("account");
+  const vpcSelect = document.getElementById("vpc");
+  const subnetSelect = document.getElementById("subnet");
+  const sgSelect = document.getElementById("security_group");
+  const keyPairSelect = document.getElementById("key_pair_name");
+  const createKeyBtn = document.getElementById("createKeyBtn");
+  const keyPairMsg = document.getElementById("keyPairMsg");
+  const amiSelect = document.getElementById("ami");
+  const instanceTypeSelect = document.getElementById("instance_type");
+  const azureSubscription = document.getElementById("azure-subscription");
+  const azureResourceGroup = document.getElementById("azure-resourceGroup");
+  const azureVnet = document.getElementById("azure-vnet");
+  const azureSubnet = document.getElementById("azure-subnet");
+  const azureNsg = document.getElementById("azure-nsg");
+  const azureImageDefinition = document.getElementById("azure-imageDefinition");
+  const azureImageVersion = document.getElementById("azure-imageVersion");
+  const azureVmSize = document.getElementById("azure-vmSize");
+  const azureOsDiskType = document.getElementById("azure-osDiskType");
+  const azureLocation = document.getElementById("azure-location");
+  
+  // GCP elements
+  const gcpClientId = document.getElementById("gcp-client-id");
+  const gcpClientSecret = document.getElementById("gcp-client-secret");
+  const gcpLoginBtn = document.getElementById("gcp-login-btn");
+  const gcpLogoutBtn = document.getElementById("gcp-logout-btn");
+  const gcpAuthMessage = document.getElementById("gcp-auth-message");
+  const gcpProject = document.getElementById("gcp-project");
+  const gcpRegion = document.getElementById("gcp-region");
+  const gcpZone = document.getElementById("gcp-zone");
+  const gcpNetwork = document.getElementById("gcp-network");
+  const gcpSubnetwork = document.getElementById("gcp-subnetwork");
+  const gcpMachineType = document.getElementById("gcp-machineType");
+  const gcpImage = document.getElementById("gcp-image");
+  const gcpVmName = document.getElementById("gcp-vmName");
+  const gcpDiskSize = document.getElementById("gcp-diskSize");
+  const gcpDiskType = document.getElementById("gcp-diskType");
+  const gcpTags = document.getElementById("gcp-tags");
+  const gcpFirewallRules = document.getElementById("gcp-firewallRules");
+  const gcpExternalIp = document.getElementById("gcp-externalIp");
+  const gcpCreateFirewallBtn = document.getElementById("gcp-createFirewallBtn");
+  const gcpFirewallModal = document.getElementById("gcp-firewallModal");
+  const gcpCloseFirewallModal = document.getElementById("gcp-closeFirewallModal");
+  const gcpCancelFirewallModal = document.getElementById("gcp-cancelFirewallModal");
+  const gcpSaveFirewallRule = document.getElementById("gcp-saveFirewallRule");
+  const gcpFwProtocolPreset = document.getElementById("gcp-fw-protocol-preset");
+  const azureAvailabilityZone = document.getElementById("azure-availabilityZone");
+  const azurePublicIpOption = document.getElementById("azure-publicIpOption");
+  const azureVmName = document.getElementById("azure-vmName");
+  const azureAuthType = document.getElementById("azure-authType");
+  const azureAuthFields = document.getElementById("azure-authFields");
+  const azureAdminUser = document.getElementById("azure-adminUser");
+  const azureAdminPassword = document.getElementById("azure-adminPassword");
+  const azureManagedDisk = document.getElementById("azure-managedDisk");
+  const azureAcceleratedNetworking = document.getElementById("azure-acceleratedNetworking");
+  const azureDeletePublicIPOnDelete = document.getElementById("azure-deletePublicIPOnDelete");
+
+  // Help placeholders
+  const accountHelpDiv = document.getElementById("accountHelp");
+  const vpcHelpDiv = document.getElementById("vpcHelp");
+  const azureSubscriptionHelpDiv = document.getElementById("azureSubscriptionHelp");
+  const azureVnetHelpDiv = document.getElementById("azureVnetHelp");
+
+  function setHelp(divElem, message, type = "info") {
+    if (!divElem) return;
+    const cls = type === "warning" ? "alert alert-warning" : "alert alert-info";
+    divElem.innerHTML = `<div class="${cls}" role="status">${message}</div>`;
+  }
+  function clearHelp(divElem) {
+    if (!divElem) return;
+    divElem.innerHTML = "";
+  }
+
+  function showCloudSection(cloud) {
+    function toggleRequiredFields(section, isRequired) {
+      const inputs = section.querySelectorAll("input, select, textarea");
+      inputs.forEach(el => {
+        if (isRequired) {
+          if (el.dataset.originalRequired === "true" || el.hasAttribute("required")) {
+            el.setAttribute("required", "required");
+          }
+        } else {
+          if (el.hasAttribute("required")) {
+            el.dataset.originalRequired = "true";
+          }
+          el.removeAttribute("required");
+        }
+      });
+    }
+    if (cloud === "aws") {
+      awsSection.classList.remove("hidden");
+      azureSection.classList.add("hidden");
+      gcpSection.classList.add("hidden");
+      toggleRequiredFields(awsSection, true);
+      toggleRequiredFields(azureSection, false);
+      toggleRequiredFields(gcpSection, false);
+      resetAWSDropdowns();
+      fetchAccounts();
+    } else if (cloud === "azure") {
+      azureSection.classList.remove("hidden");
+      awsSection.classList.add("hidden");
+      gcpSection.classList.add("hidden");
+      toggleRequiredFields(azureSection, true);
+      toggleRequiredFields(awsSection, false);
+      toggleRequiredFields(gcpSection, false);
+      resetAzureDropdowns();
+      loadAzureSubscriptions();
+    } else if (cloud === "gcp") {
+      gcpSection.classList.remove("hidden");
+      awsSection.classList.add("hidden");
+      azureSection.classList.add("hidden");
+      toggleRequiredFields(gcpSection, true);
+      toggleRequiredFields(awsSection, false);
+      toggleRequiredFields(azureSection, false);
+      resetGCPDropdowns();
+      checkGCPAuth();
+    } else {
+      awsSection.classList.add("hidden");
+      azureSection.classList.add("hidden");
+      gcpSection.classList.add("hidden");
+      toggleRequiredFields(awsSection, false);
+      toggleRequiredFields(azureSection, false);
+      toggleRequiredFields(gcpSection, false);
+    }
+    deployResult.textContent = "";
+  }
+  cloudSelect.addEventListener("change", () => showCloudSection(cloudSelect.value));
+
+  function resetAWSDropdowns() {
+    resetDropdown(accountSelect, "Select Cloud First");
+    resetDropdown(vpcSelect, "Select Account First");
+    resetDropdown(subnetSelect, "Select VPC First");
+    resetDropdown(sgSelect, "Select VPC First");
+    resetDropdown(keyPairSelect, "Click 'Create Key Pair' first");
+    resetDropdown(amiSelect, "Select Account First");
+    resetDropdown(instanceTypeSelect, "Select Account First");
+    keyPairMsg.textContent = "";
+    clearHelp(accountHelpDiv);
+    clearHelp(vpcHelpDiv);
+  }
+  accountSelect.addEventListener("change", () => {
+    resetDropdown(vpcSelect, "Loading VPCs...");
+    resetDropdown(subnetSelect, "Select VPC First");
+    resetDropdown(sgSelect, "Select VPC First");
+    resetDropdown(keyPairSelect, "Click 'Create Key Pair' first");
+    resetDropdown(amiSelect, "Loading AMIs...");
+    resetDropdown(instanceTypeSelect, "Loading Instance Types...");
+    keyPairMsg.textContent = "";
+    clearHelp(vpcHelpDiv);
+    const account = accountSelect.value;
+    if (account) {
+      fetchVPCs(account);
+      fetchAMIs(account);
+      fetchInstanceTypes(account);
+      clearHelp(accountHelpDiv);
+    } else {
+      resetDropdown(vpcSelect, "Select Account First");
+      resetDropdown(amiSelect, "Select Account First");
+    }
+  });
+  vpcSelect.addEventListener("change", () => {
+    resetDropdown(subnetSelect, "Loading Subnets...");
+    resetDropdown(sgSelect, "Loading Security Groups...");
+    resetDropdown(keyPairSelect, "Click 'Create Key Pair' first");
+    keyPairMsg.textContent = "";
+    clearHelp(vpcHelpDiv);
+    const account = accountSelect.value;
+    const vpcId = vpcSelect.value;
+    if (vpcId) {
+      fetchSubnets(account, vpcId);
+      fetchSecurityGroups(account, vpcId);
+    } else {
+      resetDropdown(subnetSelect, "Select VPC First");
+      resetDropdown(sgSelect, "Select VPC First");
+    }
+  });
+  async function fetchAccounts() {
+    try {
+      const res = await fetch("/accounts/aws", { credentials: "include" });
+      const data = await res.json();
+      if (res.ok) {
+        if (data.accounts.length === 0) {
+          resetDropdown(accountSelect, "No AWS accounts assigned to you via AWS SSO");
+          setHelp(accountHelpDiv, `Please use this Subscription PORTAL: <a href="#" target="_blank" rel="noopener">Multi-Cloud Services Onboarding Form</a> to create a new account/subscription.`, "info");
+        } else {
+          clearHelp(accountHelpDiv);
+          const options = data.accounts.map(acc => ({
+            id: acc.account_id,
+            name: acc.group
+              ? `${acc.group} - ${acc.account_id}${acc.permission_set ? ' - ' + acc.permission_set.split('/').pop() : ''}`
+              : (acc.account_name ? `${acc.account_name} (${acc.account_id})` : acc.account_id)
+          }));
+          populateDropdown(accountSelect, options, "id", "name");
+        }
+      } else {
+        resetDropdown(accountSelect, "Error loading accounts");
+        setHelp(accountHelpDiv, `Error loading accounts. If you need an account please use the Subscription PORTAL.`, "info");
+      }
+    } catch {
+      resetDropdown(accountSelect, "Error loading accounts");
+      setHelp(accountHelpDiv, `Error loading accounts. If you need an account please use the Subscription PORTAL.`, "info");
+    }
+  }
+  async function fetchVPCs(accountId) {
+    try {
+      const res = await fetch(`/vpcs/aws?account=${encodeURIComponent(accountId)}`);
+      const data = await res.json();
+      if (res.ok) {
+        if (!data.vpcs || data.vpcs.length === 0) {
+          resetDropdown(vpcSelect, "No VPCs found for this account");
+          setHelp(vpcHelpDiv, `Note: If in case of no VPC (or) VNet, please work with the ISD eCloud team to have them coordinate with the ISD Network team to create a VPC (or) VNet and then start deploying resources here.`, "warning");
+        } else {
+          clearHelp(vpcHelpDiv);
+          const options = data.vpcs.map(v => ({ id: v.vpc_id, name: `${v.vpc_id} (${v.cidr_block})` }));
+          populateDropdown(vpcSelect, options, "id", "name");
+        }
+      } else {
+        resetDropdown(vpcSelect, "Error loading VPCs");
+        setHelp(vpcHelpDiv, `Error loading VPCs. If you need a VPC please coordinate with the network team.`, "warning");
+      }
+    } catch {
+      resetDropdown(vpcSelect, "Error loading VPCs");
+      setHelp(vpcHelpDiv, `Error loading VPCs. If you need a VPC please coordinate with the network team.`, "warning");
+    }
+  }
+  async function fetchSubnets(accountId, vpcId) {
+    try {
+      const res = await fetch(`/subnets/aws?account=${encodeURIComponent(accountId)}&vpc_id=${encodeURIComponent(vpcId)}`);
+      const data = await res.json();
+      if (res.ok) {
+        const options = data.subnets.map(s => ({ id: s.subnet_id, name: `${s.subnet_id} (${s.cidr_block})` }));
+        populateDropdown(subnetSelect, options, "id", "name");
+      } else {
+        resetDropdown(subnetSelect, "Error loading subnets");
+      }
+    } catch {
+      resetDropdown(subnetSelect, "Error loading subnets");
+    }
+  }
+  async function fetchSecurityGroups(accountId, vpcId) {
+    try {
+      const res = await fetch(`/security-groups/aws?account=${encodeURIComponent(accountId)}&vpc_id=${encodeURIComponent(vpcId)}`);
+      const data = await res.json();
+      if (res.ok) {
+        const options = data.security_groups.map(sg => ({
+          id: sg.group_id,
+          name: `${sg.group_name} (${sg.group_id})`,
+        }));
+        populateDropdown(sgSelect, options, "id", "name");
+      } else {
+        resetDropdown(sgSelect, "Error loading security groups");
+      }
+    } catch {
+      resetDropdown(sgSelect, "Error loading security groups");
+    }
+  }
+  async function fetchAMIs(account) {
+    try {
+      const res = await fetch(`/amis/aws?account=${encodeURIComponent(account)}`);
+      const data = await res.json();
+      if (res.ok) {
+        const options = data.amis.map(ami => ({ id: ami.name, name: ami.name }));
+        populateDropdown(amiSelect, options, "id", "name");
+      } else {
+        resetDropdown(amiSelect, "Error loading AMIs");
+      }
+    } catch {
+      resetDropdown(amiSelect, "Error loading AMIs");
+    }
+  }
+  async function fetchInstanceTypes(account) {
+    if (cloudSelect.value !== "aws" || !account) {
+      resetDropdown(instanceTypeSelect, "Select Account First");
+      return;
+    }
+    resetDropdown(instanceTypeSelect, "Loading Instance Types...");
+    try {
+      const res = await fetch(`/instance-types/aws?account=${encodeURIComponent(account)}`);
+      const data = await res.json();
+      if (res.ok) {
+        if (data.instance_types && data.instance_types.length > 0) {
+          const options = data.instance_types.map(type => ({ id: type, name: type }));
+          populateDropdown(instanceTypeSelect, options, "id", "name");
+        } else {
+          resetDropdown(instanceTypeSelect, "No instance types found");
+        }
+      } else {
+        resetDropdown(instanceTypeSelect, "Error loading instance types");
+      }
+    } catch {
+      resetDropdown(instanceTypeSelect, "Error loading instance types");
+    }
+  }
+  createKeyBtn.addEventListener("click", async () => {
+    keyPairMsg.textContent = "Creating key pair...";
+    const account = accountSelect.value;
+    if (!account) {
+      keyPairMsg.textContent = "Select account first.";
+      return;
+    }
+    try {
+      const res = await fetch(`/create-keypair/aws?account=${encodeURIComponent(account)}`, { method: "POST" });
+      const data = await res.json();
+      if (res.ok) {
+        keyPairMsg.textContent = `${data.message} (${data.key_pair_name})`;
+        keyPairSelect.innerHTML = `<option value="${data.key_pair_name}">${data.key_pair_name}</option>`;
+      } else {
+        keyPairMsg.textContent = "Error: " + JSON.stringify(data.detail);
+      }
+    } catch (e) {
+      keyPairMsg.textContent = "Error: " + e.message;
+    }
+  });
+
+  function resetAzureDropdowns() {
+    clearSelect(azureResourceGroup, "-- Select Resource Group --");
+    clearSelect(azureVnet, "-- Select VNet --");
+    clearSelect(azureSubnet, "-- Select Subnet --");
+    clearSelect(azureNsg, "-- Select NSG --");
+    clearSelect(azureImageDefinition, "-- Select Image Definition --");
+    clearSelect(azureImageVersion, "-- Select Image Version --");
+    clearSelect(azureVmSize, "-- Select VM Size --");
+    azureLocation.value = "";
+    azureVmName.value = "";
+    azureAdminUser.value = "";
+    azureAdminPassword.value = "";
+    azureResourceGroup.disabled = true;
+    azureVnet.disabled = true;
+    azureSubnet.disabled = true;
+    azureNsg.disabled = true;
+    azureImageDefinition.disabled = true;
+    azureImageVersion.disabled = true;
+    azureVmSize.disabled = true;
+    clearHelp(azureSubscriptionHelpDiv);
+    clearHelp(azureVnetHelpDiv);
+  }
+
+  // fetchJson now includes credentials so EasyAuth headers/cookies are forwarded
+  async function fetchJson(url) {
+    const res = await fetch(url, { credentials: 'include' });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}: ${await res.text()}`);
+    return await res.json();
+  }
+
+  function clearSelect(sel, txt="-- Select --") {
+    sel.innerHTML = `<option value="">${txt}</option>`;
+    sel.disabled = true;
+  }
+  function populateDropdown(selectElem, options, valField, textField, extraAttrs = {}) {
+    selectElem.innerHTML = "";
+    selectElem.appendChild(new Option("-- Select --", ""));
+    options.forEach(o => {
+      const opt = new Option(o[textField], o[valField]);
+      Object.entries(extraAttrs).forEach(([attr, key]) => {
+        if (o[key] !== undefined) {
+          // set dataset key name as the camelCase attr (so opt.dataset[attr] will be available)
+          opt.dataset[attr] = o[key];
+        }
+      });
+      selectElem.appendChild(opt);
+    });
+    selectElem.disabled = false;
+  }
+  async function loadAzureSubscriptions() {
+    try {
+      const subs = await fetchJson(`/api/azure/subscriptions`);
+      if (subs.length === 0) {
+        populateDropdown(azureSubscription, [], "id", "name");
+        azureSubscription.innerHTML = `<option value="">No Azure subscriptions assigned to you</option>`;
+        setHelp(azureSubscriptionHelpDiv, `Please use this Subscription PORTAL: <a href="#" target="_blank" rel="noopener">Multi-Cloud Services Onboarding Form</a> to request a subscription.`, "info");
+      } else {
+        clearHelp(azureSubscriptionHelpDiv);
+        populateDropdown(azureSubscription, subs, "id", "name");
+      }
+    } catch (e) { alert(e.message); }
+  }
+  azureSubscription.addEventListener("change", async function() {
+    const sub = azureSubscription.value;
+    resetAzureDropdowns();
+    clearHelp(azureSubscriptionHelpDiv);
+    if (!sub) return;
+    try {
+      const rgs = await fetchJson(`/api/azure/resource-groups?subscription_id=${sub}`);
+      populateDropdown(azureResourceGroup, rgs, "name", "name");
+      azureResourceGroup.disabled = false;
+    } catch (e) { alert(e.message); }
+  });
+  azureResourceGroup.addEventListener("change", async function() {
+    const sub = azureSubscription.value;
+    const rg = azureResourceGroup.value;
+    clearSelect(azureVnet, "-- Select VNet --");
+    clearSelect(azureSubnet, "-- Select Subnet --");
+    clearSelect(azureNsg, "-- Select NSG --");
+    clearSelect(azureImageDefinition, "-- Select Image Definition --");
+    clearSelect(azureImageVersion, "-- Select Image Version --");
+    clearSelect(azureVmSize, "-- Select VM Size --");
+    azureLocation.value = "";
+    if (!sub || !rg) return;
+    try {
+      const vnets = await fetchJson(`/api/azure/vnets?subscription_id=${sub}`);
+      // Filter vnets by resource group
+      const filtered = vnets.filter(v => v.resource_group === rg);
+      if (!filtered || filtered.length === 0) {
+        populateDropdown(azureVnet, [], "name", "name");
+        azureVnet.innerHTML = `<option value="">No vNETs found for this subscription/resource group</option>`;
+        setHelp(azureVnetHelpDiv, `Note: If in case of no VPC (or) VNet, please work with the ISD eCloud team to have them coordinate with the ISD Network team to create a VPC (or) VNet and then start deploying resources here.`, "warning");
+      } else {
+        clearHelp(azureVnetHelpDiv);
+        populateDropdown(azureVnet, filtered, "name", "name", { location: "location" });
+        azureVnet.disabled = false;
+      }
+      const nsgs = await fetchJson(`/api/azure/nsgs?subscription_id=${sub}&resource_group=${rg}`);
+      populateDropdown(azureNsg, nsgs, "id", "name");
+      azureNsg.disabled = false;
+      const defs = await fetchJson(`/api/azure/image-definitions`);
+      populateDropdown(
+        azureImageDefinition,
+        defs,
+        "name",
+        "label",
+        {
+          galleryName: "gallery",
+          subscriptionId: "subscription_id",
+          resourceGroup: "resource_group"
+        }
+      );
+      azureImageDefinition.disabled = false;
+    } catch (e) { alert(e.message); }
+  });
+
+  // FIX: when an Image Definition is selected, fetch its Image Versions and populate the selector
+  azureImageDefinition.addEventListener("change", async function() {
+    // reset versions UI
+    clearSelect(azureImageVersion, "-- Select Image Version --");
+    if (!azureImageDefinition.value) return;
+
+    const selectedOption = azureImageDefinition.options[azureImageDefinition.selectedIndex];
+    // Use proper dataset camelCase names that populateDropdown set earlier
+    const galleryName = selectedOption?.dataset?.galleryName || selectedOption?.getAttribute('data-gallery') || "";
+    const imageSubscriptionId = selectedOption?.dataset?.subscriptionId || selectedOption?.getAttribute('data-subscription_id') || "";
+    const imageResourceGroup = selectedOption?.dataset?.resourceGroup || selectedOption?.getAttribute('data-resource_group') || "";
+    const imageDefinitionName = azureImageDefinition.value;
+
+    if (!imageDefinitionName) return;
+
+    // Build query to backend endpoint.
+    const q = `/api/azure/image-versions?subscription_id=${encodeURIComponent(imageSubscriptionId)}&resource_group=${encodeURIComponent(imageResourceGroup)}&gallery_name=${encodeURIComponent(galleryName)}&image_definition_name=${encodeURIComponent(imageDefinitionName)}`;
+
+    try {
+      const versions = await fetchJson(q);
+      if (!versions || versions.length === 0) {
+        resetDropdown(azureImageVersion, "No image versions found");
+      } else {
+        const opts = versions.map(v => ({ id: v.name, name: v.name }));
+        populateDropdown(azureImageVersion, opts, "id", "name");
+        azureImageVersion.disabled = false;
+      }
+    } catch (err) {
+      resetDropdown(azureImageVersion, "Error loading image versions");
+      alert("Could not load image versions. Check backend /debug/sp_subs and console for details.\n\nDetails: " + err.message);
+      console.error("Error fetching image versions:", err);
+    }
+  });
+
+  azureVnet.addEventListener("change", async function() {
+    const sub = azureSubscription.value;
+    const rg = azureResourceGroup.value;
+    const vname = azureVnet.value;
+    azureLocation.value = azureVnet.options[azureVnet.selectedIndex]?.dataset?.location || "";
+    clearSelect(azureSubnet);
+    clearSelect(azureVmSize);
+    clearHelp(azureVnetHelpDiv);
+    if (!sub || !rg || !vname) return;
+    try {
+      const subs = await fetchJson(`/api/azure/subnets?subscription_id=${sub}&resource_group=${rg}&vnet_name=${vname}`);
+      populateDropdown(azureSubnet, subs, "id", "name");
+      azureSubnet.disabled = false;
+      const sizes = await fetchJson(`/api/azure/vm-sizes?subscription_id=${sub}&location=${azureLocation.value}`);
+      populateDropdown(azureVmSize, sizes, "name", "name");
+      azureVmSize.disabled = false;
+    } catch (e) { alert(e.message); }
+  });
+
+  // --- GCP Functions ---
+  function resetGCPDropdowns() {
+    resetDropdown(gcpProject, "Login First");
+    resetDropdown(gcpRegion, "Select Project First");
+    resetDropdown(gcpZone, "Select Project First");
+    resetDropdown(gcpNetwork, "Select Project First");
+    resetDropdown(gcpSubnetwork, "Select Region First");
+    resetDropdown(gcpMachineType, "Select Zone First");
+    loadGCPImages();
+  }
+
+  function toggleGCPOAuthInputs(show) {
+    const clientIdSection = document.getElementById('gcp-client-id').closest('.form-section');
+    const clientSecretSection = document.getElementById('gcp-client-secret').closest('.form-section');
+    
+    if (clientIdSection && clientSecretSection) {
+      clientIdSection.style.display = show ? 'block' : 'none';
+      clientSecretSection.style.display = show ? 'block' : 'none';
+    }
+  }
+
+  async function checkGCPAuth() {
+    try {
+      const res = await fetch("/api/gcp/auth/status", { credentials: "include" });
+      const data = await res.json();
+      if (data.authenticated) {
+        const authMethod = data.method === 'azure_ad_wif' ? 'Azure AD' : 'Google OAuth';
+        gcpAuthMessage.textContent = `Logged in as: ${data.user_email || data.email} (via ${authMethod})`;
+        gcpLoginBtn.classList.add("hidden");
+        gcpLogoutBtn.classList.remove("hidden");
+        gcpProject.disabled = false;
+        loadGCPProjects();
+        
+        // Hide OAuth credential inputs if using Azure AD WIF
+        if (data.method === 'azure_ad_wif') {
+          toggleGCPOAuthInputs(false);
+        }
+      } else {
+        // Check if user is signed in with Azure AD
+        const azureAuthRes = await fetch("/auth/status", { credentials: "include" });
+        const azureAuthData = await azureAuthRes.json();
+        
+        if (azureAuthData.authenticated) {
+          // User is signed in with Azure AD but not yet authenticated with GCP
+          gcpAuthMessage.textContent = "Azure AD authenticated. GCP access ready via Workload Identity Federation.";
+          gcpLoginBtn.textContent = "Enable GCP Access";
+          gcpLoginBtn.classList.remove("hidden");
+          gcpLogoutBtn.classList.add("hidden");
+          gcpProject.disabled = false;
+          // Hide OAuth inputs when using Azure AD
+          toggleGCPOAuthInputs(false);
+          // Auto-load projects since Azure AD is authenticated
+          loadGCPProjects();
+        } else {
+          // User not signed in with either method
+          gcpAuthMessage.textContent = "Sign in with Azure AD (top right) or Login with Google";
+          gcpLoginBtn.textContent = "Login with Google";
+          gcpLoginBtn.classList.remove("hidden");
+          gcpLogoutBtn.classList.add("hidden");
+          gcpProject.disabled = true;
+          // Show OAuth inputs for Google login
+          toggleGCPOAuthInputs(true);
+        }
+      }
+    } catch (e) {
+      console.error("Error checking GCP auth:", e);
+      gcpAuthMessage.textContent = "Error checking authentication status";
+    }
+  }
+
+  gcpLoginBtn.addEventListener("click", async () => {
+    // Get OAuth credentials (optional - will fall back to environment variables)
+    const clientId = gcpClientId.value.trim();
+    const clientSecret = gcpClientSecret.value.trim();
+    
+    // If both are provided, store them; otherwise use environment variables
+    if (clientId && clientSecret) {
+      try {
+        const res = await fetch("/api/gcp/auth/set-credentials", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ client_id: clientId, client_secret: clientSecret })
+        });
+        
+        if (res.ok) {
+          window.location.href = "/api/gcp/auth/login";
+        } else {
+          const data = await res.json();
+          alert("Failed to set credentials: " + (data.detail || "Unknown error"));
+        }
+      } catch (e) {
+        alert("Error: " + e.message);
+      }
+    } else if (!clientId && !clientSecret) {
+      // Both empty - use environment variables
+      window.location.href = "/api/gcp/auth/login";
+    } else {
+      alert("Please provide both Client ID and Secret, or leave both blank to use environment variables");
+    }
+  });
+
+  gcpLogoutBtn.addEventListener("click", async () => {
+    try {
+      await fetch("/api/gcp/auth/logout", { method: "POST", credentials: "include" });
+      checkGCPAuth();
+      resetGCPDropdowns();
+    } catch (e) {
+      alert("Logout failed: " + e.message);
+    }
+  });
+
+  // Firewall modal handlers
+  gcpCreateFirewallBtn.addEventListener("click", () => {
+    if (!gcpProject.value) {
+      alert("Please select a project first");
+      return;
+    }
+    gcpFirewallModal.style.display = "block";
+  });
+
+  gcpCloseFirewallModal.addEventListener("click", () => {
+    gcpFirewallModal.style.display = "none";
+  });
+
+  gcpCancelFirewallModal.addEventListener("click", () => {
+    gcpFirewallModal.style.display = "none";
+  });
+
+  // Protocol preset handler
+  gcpFwProtocolPreset.addEventListener("change", () => {
+    const customDiv = document.getElementById("gcp-fw-custom-protocol");
+    const protocolSelect = document.getElementById("gcp-fw-protocol");
+    const portsInput = document.getElementById("gcp-fw-ports");
+    
+    const preset = gcpFwProtocolPreset.value;
+    if (preset === "custom") {
+      customDiv.style.display = "block";
+    } else if (preset) {
+      customDiv.style.display = "none";
+      // Set values based on preset
+      const parts = preset.split(":");
+      if (parts.length === 2) {
+        protocolSelect.value = parts[0];
+        portsInput.value = parts[1];
+      } else {
+        protocolSelect.value = preset;
+        portsInput.value = "";
+      }
+    } else {
+      customDiv.style.display = "none";
+    }
+  });
+
+  // Save firewall rule
+  gcpSaveFirewallRule.addEventListener("click", async () => {
+    const name = document.getElementById("gcp-fw-name").value.trim();
+    const description = document.getElementById("gcp-fw-description").value.trim();
+    const direction = document.getElementById("gcp-fw-direction").value;
+    const action = document.getElementById("gcp-fw-action").value;
+    const priority = parseInt(document.getElementById("gcp-fw-priority").value);
+    const sourceRanges = document.getElementById("gcp-fw-source-ranges").value.trim().split(',').map(s => s.trim());
+    const targetTags = document.getElementById("gcp-fw-target-tags").value.trim().split(',').map(s => s.trim()).filter(s => s);
+    
+    // Get protocol and ports
+    let protocol, ports;
+    const preset = gcpFwProtocolPreset.value;
+    if (preset && preset !== "custom") {
+      const parts = preset.split(":");
+      protocol = parts[0];
+      ports = parts.length === 2 ? parts[1] : "";
+    } else {
+      protocol = document.getElementById("gcp-fw-protocol").value;
+      ports = document.getElementById("gcp-fw-ports").value.trim();
+    }
+    
+    if (!name) {
+      alert("Please enter a firewall rule name");
+      return;
+    }
+    
+    if (!gcpProject.value) {
+      alert("Please select a project");
+      return;
+    }
+    
+    const payload = {
+      project: gcpProject.value,
+      name: name,
+      description: description,
+      direction: direction,
+      action: action,
+      priority: priority,
+      protocol: protocol,
+      ports: ports,
+      source_ranges: sourceRanges,
+      target_tags: targetTags,
+      network: gcpNetwork.value || "default"
+    };
+    
+    try {
+      const res = await fetch("/api/gcp/create-firewall-rule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload)
+      });
+      
+      const data = await res.json();
+      if (res.ok) {
+        alert("Firewall rule created successfully: " + data.name);
+        gcpFirewallModal.style.display = "none";
+        // Reload firewall rules
+        loadGCPFirewallRules(gcpProject.value);
+        // Clear form
+        document.getElementById("gcp-fw-name").value = "";
+        document.getElementById("gcp-fw-description").value = "";
+        document.getElementById("gcp-fw-target-tags").value = "";
+        gcpFwProtocolPreset.value = "";
+      } else {
+        alert("Failed to create firewall rule: " + (data.detail || JSON.stringify(data)));
+      }
+    } catch (e) {
+      alert("Error creating firewall rule: " + e.message);
+    }
+  });
+
+  async function loadGCPFirewallRules(project) {
+    try {
+      const firewallRules = await fetchJson(`/api/gcp/firewall-rules?project=${project}`);
+      gcpFirewallRules.innerHTML = '';
+      firewallRules.forEach(rule => {
+        const option = document.createElement("option");
+        option.value = rule.name;
+        option.textContent = `${rule.name} (${rule.direction || 'N/A'}, Priority: ${rule.priority || 'N/A'})`;
+        option.dataset.targetTags = JSON.stringify(rule.targetTags || []);
+        gcpFirewallRules.appendChild(option);
+      });
+      gcpFirewallRules.disabled = false;
+    } catch (e) {
+      console.error("Failed to load firewall rules:", e);
+    }
+  }
+
+
+  async function loadGCPProjects() {
+    try {
+      const projects = await fetchJson("/api/gcp/projects");
+      populateDropdown(gcpProject, projects, "id", "name");
+    } catch (e) {
+      alert("Failed to load GCP projects: " + e.message);
+    }
+  }
+
+  async function loadGCPImages() {
+    try {
+      const images = await fetchJson("/api/gcp/images");
+      const options = images.map(img => ({
+        value: `${img.project}/${img.family}`,
+        label: img.label
+      }));
+      gcpImage.innerHTML = '<option value="">-- Select Image --</option>';
+      options.forEach(opt => {
+        const option = document.createElement("option");
+        option.value = opt.value;
+        option.textContent = opt.label;
+        option.dataset.project = opt.value.split('/')[0];
+        option.dataset.family = opt.value.split('/')[1];
+        gcpImage.appendChild(option);
+      });
+    } catch (e) {
+      alert("Failed to load GCP images: " + e.message);
+    }
+  }
+
+  gcpProject.addEventListener("change", async () => {
+    const project = gcpProject.value;
+    if (!project) return;
+    
+    resetDropdown(gcpRegion, "Loading regions...");
+    resetDropdown(gcpZone, "Loading zones...");
+    resetDropdown(gcpNetwork, "Loading networks...");
+    resetDropdown(gcpFirewallRules, "Loading firewall rules...");
+    
+    try {
+      const [regions, zones, networks] = await Promise.all([
+        fetchJson(`/api/gcp/regions?project=${project}`),
+        fetchJson(`/api/gcp/zones?project=${project}`),
+        fetchJson(`/api/gcp/networks?project=${project}`)
+      ]);
+      
+      populateDropdown(gcpRegion, regions, "name", "name");
+      populateDropdown(gcpZone, zones, "name", "name");
+      populateDropdown(gcpNetwork, networks, "name", "name");
+      
+      // Load firewall rules separately
+      await loadGCPFirewallRules(project);
+      
+      gcpRegion.disabled = false;
+      gcpZone.disabled = false;
+      gcpNetwork.disabled = false;
+      gcpFirewallRules.disabled = false;
+    } catch (e) {
+      alert("Failed to load GCP resources: " + e.message);
+    }
+  });
+
+  gcpRegion.addEventListener("change", async () => {
+    const project = gcpProject.value;
+    const region = gcpRegion.value;
+    if (!project || !region) return;
+    
+    resetDropdown(gcpZone, "Loading zones...");
+    resetDropdown(gcpSubnetwork, "Loading subnetworks...");
+    
+    try {
+      const [zones, subnetworks] = await Promise.all([
+        fetchJson(`/api/gcp/zones?project=${project}&region=${region}`),
+        fetchJson(`/api/gcp/subnetworks?project=${project}&region=${region}`)
+      ]);
+      populateDropdown(gcpZone, zones, "name", "name");
+      populateDropdown(gcpSubnetwork, subnetworks, "selfLink", "name");
+      gcpZone.disabled = false;
+      gcpSubnetwork.disabled = false;
+    } catch (e) {
+      alert("Failed to load zones and subnetworks for the selected region: " + e.message);
+      // Re-enable dropdowns on error to allow retry
+      resetDropdown(gcpZone, "-- Select Region First --");
+      resetDropdown(gcpSubnetwork, "-- Select Region First --");
+      gcpZone.disabled = false;
+      gcpSubnetwork.disabled = false;
+    }
+  });
+
+  gcpZone.addEventListener("change", async () => {
+    const project = gcpProject.value;
+    const zone = gcpZone.value;
+    if (!project || !zone) return;
+    
+    // Extract region from zone (e.g., us-west1-a -> us-west1)
+    const region = zone.split('-').slice(0, -1).join('-');
+    
+    // Update region dropdown to match the zone
+    gcpRegion.value = region;
+    
+    resetDropdown(gcpMachineType, "Loading machine types...");
+    resetDropdown(gcpSubnetwork, "Loading subnetworks...");
+    
+    try {
+      // Load both machine types and subnetworks for the zone/region
+      const [machineTypes, subnetworks] = await Promise.all([
+        fetchJson(`/api/gcp/machine-types?project=${project}&zone=${zone}`),
+        fetchJson(`/api/gcp/subnetworks?project=${project}&region=${region}`)
+      ]);
+      
+      // Populate machine types with detailed descriptions
+      gcpMachineType.innerHTML = '<option value="">-- Select Machine Type --</option>';
+      
+      // Group machine types by series
+      const grouped = {};
+      machineTypes.forEach(mt => {
+        const series = mt.name.split('-')[0];
+        if (!grouped[series]) grouped[series] = [];
+        grouped[series].push(mt);
+      });
+      
+      // Create optgroups for better organization
+      Object.keys(grouped).sort().forEach(series => {
+        const optgroup = document.createElement('optgroup');
+        let seriesLabel = series.toUpperCase();
+        
+        // Add series descriptions based on GCP naming conventions
+        if (series === 'n1') seriesLabel += ' - Balanced price/performance (Standard)';
+        else if (series === 'n2') seriesLabel += ' - Balanced price/performance (2nd gen)';
+        else if (series === 'n2d') seriesLabel += ' - Balanced price/performance (AMD)';
+        else if (series === 'e2') seriesLabel += ' - Low-cost, day-to-day computing';
+        else if (series === 'c2') seriesLabel += ' - Compute-optimised';
+        else if (series === 'c2d') seriesLabel += ' - Compute-optimised (AMD)';
+        else if (series === 'c3') seriesLabel += ' - Compute-optimised (3rd gen)';
+        else if (series === 'm1' || series === 'm2' || series === 'm3') seriesLabel += ' - Memory-optimised';
+        else if (series === 't2a' || series === 't2d') seriesLabel += ' - Scale-out workloads';
+        
+        optgroup.label = seriesLabel;
+        
+        grouped[series].forEach(mt => {
+          const option = document.createElement('option');
+          option.value = mt.name;
+          const cpus = mt.guestCpus || 0;
+          const memoryGb = Math.round((mt.memoryMb || 0) / 1024);
+          option.textContent = `${mt.name} (${cpus} vCPUs, ${memoryGb} GB memory)`;
+          option.dataset.cpus = cpus;
+          option.dataset.memory = memoryGb;
+          optgroup.appendChild(option);
+        });
+        
+        gcpMachineType.appendChild(optgroup);
+      });
+      
+      gcpMachineType.disabled = false;
+      
+      populateDropdown(gcpSubnetwork, subnetworks, "selfLink", "name");
+      gcpSubnetwork.disabled = false;
+    } catch (e) {
+      alert("Failed to load machine types or subnetworks: " + e.message);
+    }
+  });
+
+  // --- Terraform Plan Modal Functions ---
+  // Define these BEFORE the deploy form handler so they're available when needed
+  const planModal = document.getElementById("terraform-plan-modal");
+  const closePlanModal = document.getElementById("close-plan-modal");
+  const cancelPlanModal = document.getElementById("cancel-plan-modal");
+  const confirmDeployBtn = document.getElementById("confirm-deploy-btn");
+  const deployBtnText = document.getElementById("deploy-btn-text");
+  const deploySpinner = document.getElementById("deploy-spinner");
+  
+  let currentDeployPayload = null;
+  
+  function showTerraformPlan(payload, selectedImage) {
+    try {
+      console.log("showTerraformPlan called with payload:", payload);
+      currentDeployPayload = payload;
+      
+      // Populate the plan modal with form data
+      document.getElementById("plan-vm-name").textContent = payload.vm_name;
+    document.getElementById("plan-zone").textContent = payload.zone;
+    document.getElementById("plan-machine-type").textContent = payload.machine_type;
+    document.getElementById("plan-project").textContent = payload.project;
+    document.getElementById("plan-image").textContent = selectedImage.textContent;
+    document.getElementById("plan-disk-type").textContent = payload.disk_type;
+    document.getElementById("plan-disk-size").textContent = `${payload.disk_size} GB`;
+    document.getElementById("plan-network").textContent = payload.network;
+    document.getElementById("plan-subnetwork").textContent = payload.subnetwork.split('/').pop();
+    document.getElementById("plan-external-ip").innerHTML = payload.external_ip 
+      ? '<span class="badge bg-success">Enabled</span>' 
+      : '<span class="badge bg-secondary">Disabled</span>';
+    
+    // Show/hide optional fields
+    if (payload.tags && payload.tags.length > 0) {
+      document.getElementById("plan-tags-row").style.display = "table-row";
+      document.getElementById("plan-tags").innerHTML = payload.tags.map(tag => 
+        `<span class="badge bg-primary me-1">${tag}</span>`
+      ).join('');
+    } else {
+      document.getElementById("plan-tags-row").style.display = "none";
+    }
+    
+    if (payload.firewall_rules && payload.firewall_rules.length > 0) {
+      document.getElementById("plan-firewall-row").style.display = "table-row";
+      document.getElementById("plan-firewall").innerHTML = payload.firewall_rules.map(rule => 
+        `<span class="badge bg-info me-1">${rule}</span>`
+      ).join('');
+    } else {
+      document.getElementById("plan-firewall-row").style.display = "none";
+    }
+    
+    // Show the modal
+    console.log("Setting modal display to block");
+    planModal.style.display = "block";
+    console.log("Modal display set, should be visible now");
+    
+    // Reset plan output sections
+    document.getElementById("plan-loading").style.display = "block";
+    document.getElementById("plan-output").style.display = "none";
+    document.getElementById("plan-error").style.display = "none";
+    confirmDeployBtn.disabled = true;
+    
+    console.log("Fetching terraform plan from backend");
+    // Fetch the Terraform plan from the backend
+    fetch('/api/gcp/plan-vm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      credentials: 'include'
+    })
+    .then(res => {
+      if (!res.ok) {
+        // Try to parse error as JSON, fallback to text
+        const contentType = res.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          return res.json().then(err => Promise.reject(err));
+        } else {
+          return res.text().then(text => Promise.reject(new Error(text || `HTTP ${res.status}: ${res.statusText}`)));
+        }
+      }
+      return res.json();
+    })
+    .then(data => {
+      document.getElementById("plan-loading").style.display = "none";
+      
+      if (data.status === "success" && data.plan) {
+        // Show the plan output
+        document.getElementById("plan-output").style.display = "block";
+        document.getElementById("plan-output-text").textContent = data.plan;
+        confirmDeployBtn.disabled = false;
+      } else {
+        // Show error
+        document.getElementById("plan-error").style.display = "block";
+        document.getElementById("plan-error-text").textContent = data.detail || "Unknown error";
+      }
+    })
+    .catch(err => {
+      document.getElementById("plan-loading").style.display = "none";
+      document.getElementById("plan-error").style.display = "block";
+      document.getElementById("plan-error-text").textContent = extractErrorMessage(err, "Failed to generate plan");
+    });
+    } catch (error) {
+      console.error("Error in showTerraformPlan:", error);
+      alert("Error displaying plan modal: " + error.message);
+    }
+  }
+  
+  closePlanModal.addEventListener("click", () => {
+    planModal.style.display = "none";
+    currentDeployPayload = null;
+  });
+  
+  cancelPlanModal.addEventListener("click", () => {
+    planModal.style.display = "none";
+    currentDeployPayload = null;
+  });
+  
+  confirmDeployBtn.addEventListener("click", async () => {
+    if (!currentDeployPayload) {
+      alert("No deployment configuration found");
+      return;
+    }
+    
+    // Show loading state
+    confirmDeployBtn.disabled = true;
+    deployBtnText.textContent = "Deploying...";
+    deploySpinner.style.display = "inline-block";
+    
+    try {
+      const res = await fetch(`/api/gcp/deploy-vm`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(currentDeployPayload),
+        credentials: 'include'
+      });
+      const json = await res.json();
+      
+      if (res.ok) {
+        planModal.style.display = "none";
+        deployResult.innerHTML = `
+          <div class="alert alert-success" role="alert">
+            <h5 class="alert-heading">✅ Success!</h5>
+            <p>VM '<strong>${json.vm_name}</strong>' is being deployed on ${json.cloud}.</p>
+            <hr>
+            <p class="mb-0">The deployment process has started. It may take a few minutes to complete.</p>
+          </div>
+        `;
+      } else {
+        planModal.style.display = "none";
+        deployResult.innerHTML = `
+          <div class="alert alert-danger" role="alert">
+            <h5 class="alert-heading">❌ Deployment Failed</h5>
+            <p>${JSON.stringify(json.detail)}</p>
+          </div>
+        `;
+      }
+    } catch (e) {
+      planModal.style.display = "none";
+      deployResult.innerHTML = `
+        <div class="alert alert-danger" role="alert">
+          <h5 class="alert-heading">❌ Error</h5>
+          <p>${e.message}</p>
+        </div>
+      `;
+    } finally {
+      // Reset button state
+      confirmDeployBtn.disabled = false;
+      deployBtnText.textContent = "🚀 Confirm & Deploy";
+      deploySpinner.style.display = "none";
+      currentDeployPayload = null;
+    }
+  });
+
+  // --- Deploy Form Handler ---
+  deployForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    console.log("Form submitted, cloud provider:", cloudSelect.value);
+    
+    if (cloudSelect.value === "aws") {
+      deployResult.textContent = "Deploying VM...";
+      const formData = new FormData(deployForm);
+      const payload = {};
+      formData.forEach((v, k) => (payload[k] = v));
+      try {
+        const res = await fetch("/deploy", {
+          method: "POST",
+          body: new URLSearchParams(payload),
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        });
+        const data = await res.json();
+        if (res.ok) {
+          deployResult.textContent = `Success! VM '${data.vm_name}' is deploying on ${data.cloud}`;
+        } else {
+          deployResult.textContent = "Error: " + JSON.stringify(data.detail);
+        }
+      } catch (e) {
+        deployResult.textContent = "Error: " + e.message;
+      }
+    } else if (cloudSelect.value === "azure") {
+      deployResult.textContent = "Deploying VM...";
+      const payload = {
+        subscription_id: azureSubscription.value,
+        resource_group: azureResourceGroup.value,
+        vnet_name: azureVnet.value,
+        subnet_id: azureSubnet.value,
+        nsg_id: azureNsg.value,
+        gallery_name: azureImageDefinition.options[azureImageDefinition.selectedIndex]?.dataset?.galleryName || "",
+        image_name: azureImageDefinition.value,
+        image_version: azureImageVersion.value,
+        vm_size: azureVmSize.value,
+        location: azureLocation.value,
+        availability_zone: azureAvailabilityZone.value || "",
+        public_ip_option: azurePublicIpOption.value,
+        vm_name: azureVmName.value.trim(),
+        os_disk_type: azureOsDiskType.value,
+        managed_disk: azureManagedDisk.checked,
+        accelerated_networking: azureAcceleratedNetworking.checked,
+        delete_public_ip_on_delete: azureDeletePublicIPOnDelete.checked,
+        image_subscription_id: azureImageDefinition.options[azureImageDefinition.selectedIndex]?.dataset?.subscriptionId || "",
+        image_resource_group: azureImageDefinition.options[azureImageDefinition.selectedIndex]?.dataset?.resourceGroup || "",
+        admin_username: azureAdminUser.value.trim(),
+        admin_password: azureAdminPassword.value.trim(),
+        auth_type: 'password'
+      };
+      if (!payload.subscription_id || !payload.resource_group || !payload.vnet_name || !payload.subnet_id || !payload.nsg_id ||
+        !payload.gallery_name || !payload.image_name || !payload.image_version || !payload.vm_size || !payload.location ||
+        !payload.vm_name || !payload.admin_username || !payload.admin_password) {
+        alert('Please fill all required fields.');
+        deployResult.textContent = '';
+        return;
+      }
+      try {
+        const res = await fetch(`/api/azure/deploy-vm`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        if (res.ok) {
+          deployResult.textContent = `VM started. ID: ${json.vm_id}`;
+        } else {
+          deployResult.textContent = "Error: " + JSON.stringify(json.detail);
+        }
+      } catch (e) {
+        deployResult.textContent = "Error: " + e.message;
+      }
+    } else if (cloudSelect.value === "gcp") {
+      try {
+        console.log("GCP deployment started");
+        const selectedImage = gcpImage.options[gcpImage.selectedIndex];
+        console.log("Selected image:", selectedImage);
+        if (!selectedImage || !selectedImage.dataset.project || !selectedImage.dataset.family) {
+          console.error("Image validation failed", selectedImage);
+          alert('Please select a valid image.');
+          deployResult.textContent = '';
+          return;
+        }
+        console.log("Image validation passed");
+      
+      const tags = gcpTags.value.trim() ? gcpTags.value.split(',').map(t => t.trim()).filter(t => t) : [];
+      
+      // Get selected firewall rules and extract their target tags
+      const selectedFirewallRules = Array.from(gcpFirewallRules.selectedOptions).map(opt => {
+        let targetTags = [];
+        try {
+          targetTags = JSON.parse(opt.dataset.targetTags || '[]');
+        } catch (e) {
+          console.warn('Failed to parse target tags for rule:', opt.value, e);
+        }
+        return {
+          name: opt.value,
+          targetTags: targetTags
+        };
+      });
+      
+      // Merge tags from firewall rules with manually entered tags (deduplicate)
+      const firewallTags = selectedFirewallRules.flatMap(rule => rule.targetTags);
+      const allTagsSet = new Set([...tags, ...firewallTags]);
+      const allTags = Array.from(allTagsSet);
+      
+      const payload = {
+        project: gcpProject.value,
+        zone: gcpZone.value,
+        vm_name: gcpVmName.value.trim(),
+        machine_type: gcpMachineType.value,
+        image_family: selectedImage.dataset.family,
+        image_project: selectedImage.dataset.project,
+        network: gcpNetwork.value,
+        subnetwork: gcpSubnetwork.value,
+        disk_size: parseInt(gcpDiskSize.value) || 20,
+        disk_type: gcpDiskType.value,
+        tags: allTags,
+        external_ip: gcpExternalIp.checked,
+        firewall_rules: selectedFirewallRules.map(r => r.name)
+      };
+      
+      console.log("Payload constructed:", payload);
+      
+      if (!payload.project || !payload.zone || !payload.vm_name || !payload.machine_type || 
+          !payload.image_family || !payload.image_project || !payload.network || !payload.subnetwork) {
+        console.error("Required fields missing:", payload);
+        alert('Please fill all required fields.');
+        deployResult.textContent = '';
+        return;
+      }
+      
+      console.log("Validation passed, showing plan modal");
+      // Clear any previous deploy result and show the plan preview modal
+      deployResult.textContent = "";
+      showTerraformPlan(payload, selectedImage);
+      } catch (error) {
+        console.error("Error in GCP deployment handler:", error);
+        alert("Error processing GCP deployment: " + error.message);
+        deployResult.textContent = "Error: " + error.message;
+      }
+      
+    } else {
+      deployResult.textContent = "Cloud provider not supported yet.";
+    }
+  });
+
+  function resetDropdown(selectElem, message) {
+    selectElem.innerHTML = "";
+    selectElem.appendChild(new Option(message, ""));
+  }
+  
+  // Utility function to extract error messages consistently
+  function extractErrorMessage(err, defaultMessage = "An error occurred") {
+    if (!err) return defaultMessage;
+    if (typeof err === 'string') return err;
+    if (typeof err === 'object') {
+      return err.detail || err.message || defaultMessage;
+    }
+    return defaultMessage;
+  }
+  
+  window.onload = () => showCloudSection(cloudSelect.value);
+</script>
+</body>
+</html>
